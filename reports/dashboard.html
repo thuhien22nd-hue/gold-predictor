@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gold Predictor — AI Forecast Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg-0: #0a0908;
+  --bg-1: #14110f;
+  --bg-2: #1a1614;
+  --gold: #d4af37;
+  --gold-bright: #f4cf6c;
+  --gold-deep: #8b7016;
+  --bull: #4ade80;
+  --bear: #f87171;
+  --neutral: #94a3b8;
+  --text-1: #f5f1ea;
+  --text-2: #a9a298;
+  --text-3: #6b6358;
+  --border: rgba(212,175,55,0.15);
+  --border-strong: rgba(212,175,55,0.35);
+}
+html, body {
+  background: var(--bg-0);
+  color: var(--text-1);
+  font-family: 'Manrope', sans-serif;
+  font-weight: 300;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content: ''; position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(212,175,55,0.08), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(139,112,22,0.05), transparent 70%);
+  pointer-events: none; z-index: 0;
+}
+body::after {
+  content: ''; position: fixed; inset: 0; opacity: 0.4;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0;
+}
+.container { position: relative; z-index: 1; max-width: 1500px; margin: 0 auto; padding: 40px 32px 80px; }
+
+/* HEADER */
+.header { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 32px; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+.brand { display: flex; flex-direction: column; gap: 6px; }
+.brand-icon { display: inline-flex; align-items: center; gap: 12px; }
+.brand-icon::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 12px var(--gold-bright);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% {opacity:1; transform:scale(1);} 50% {opacity:0.6; transform:scale(1.3);} }
+.brand-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.brand-title { font-family: 'Cormorant Garamond', serif; font-size: 56px; line-height: 1; font-weight: 500; letter-spacing: -0.02em; background: linear-gradient(135deg, #fff 0%, var(--gold-bright) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.brand-tagline { font-size: 13px; color: var(--text-2); margin-top: 8px; font-style: italic; }
+.meta { text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-3); letter-spacing: 0.05em; }
+.meta strong { color: var(--gold); font-weight: 600; display: block; margin-top: 4px; font-size: 13px; }
+
+/* PRICE HERO */
+.hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; margin-bottom: 48px; }
+.price-card { background: linear-gradient(145deg, var(--bg-1) 0%, var(--bg-2) 100%); border: 1px solid var(--border); border-radius: 4px; padding: 40px; position: relative; overflow: hidden; }
+.price-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.price-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-3); margin-bottom: 16px; }
+.price-main { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.price-currency { font-family: 'Cormorant Garamond', serif; font-size: 28px; color: var(--gold); font-weight: 500; }
+.price-value { font-family: 'Cormorant Garamond', serif; font-size: 88px; line-height: 0.9; font-weight: 500; color: var(--text-1); letter-spacing: -0.03em; font-feature-settings: 'tnum'; }
+.price-unit { font-size: 14px; color: var(--text-2); margin-left: 8px; }
+.price-secondary { display: flex; gap: 32px; padding-top: 24px; margin-top: 24px; border-top: 1px solid var(--border); }
+.price-secondary-item { display: flex; flex-direction: column; gap: 4px; }
+.price-secondary-label { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-3); font-family: 'JetBrains Mono', monospace; }
+.price-secondary-value { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 500; color: var(--gold-bright); }
+
+/* Sentiment card */
+.sentiment-card { background: linear-gradient(145deg, var(--bg-1) 0%, var(--bg-2) 100%); border: 1px solid var(--border); border-radius: 4px; padding: 40px; display: flex; flex-direction: column; justify-content: space-between; }
+.sentiment-header { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-3); }
+.sentiment-meter { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
+.sentiment-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; position: relative; overflow: hidden; }
+.sentiment-bar-fill { position: absolute; top: 0; bottom: 0; transition: all 0.6s ease; }
+.sentiment-bar-zero { position: absolute; top: -3px; bottom: -3px; left: 50%; width: 1px; background: var(--text-3); }
+.sentiment-label { font-family: 'Cormorant Garamond', serif; font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -0.02em; }
+.sentiment-label.bullish { color: var(--bull); }
+.sentiment-label.bearish { color: var(--bear); }
+.sentiment-label.neutral { color: var(--neutral); }
+.sentiment-score { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-2); margin-top: 8px; letter-spacing: 0.05em; }
+
+/* SECTION HEADERS */
+.section { margin-bottom: 56px; }
+.section-header { display: flex; align-items: baseline; gap: 24px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.section-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--gold); letter-spacing: 0.2em; }
+.section-title { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 500; letter-spacing: -0.01em; }
+.section-desc { margin-left: auto; font-size: 13px; color: var(--text-2); font-style: italic; }
+
+/* PREDICTIONS GRID */
+.horizon-group { margin-bottom: 32px; }
+.horizon-group-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); margin-bottom: 12px; padding-left: 4px; }
+.predictions-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.pred-card { background: var(--bg-1); border: 1px solid var(--border); border-radius: 4px; padding: 24px; transition: all 0.3s; position: relative; overflow: hidden; }
+.pred-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+.pred-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+.pred-card.up::before { background: var(--bull); }
+.pred-card.down::before { background: var(--bear); }
+.pred-card.flat::before { background: var(--neutral); }
+.pred-horizon { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.pred-horizon-name { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-2); }
+.pred-direction { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 4px 10px; border-radius: 2px; letter-spacing: 0.15em; font-weight: 600; }
+.pred-direction.up { background: rgba(74,222,128,0.1); color: var(--bull); border: 1px solid rgba(74,222,128,0.3); }
+.pred-direction.down { background: rgba(248,113,113,0.1); color: var(--bear); border: 1px solid rgba(248,113,113,0.3); }
+.pred-direction.flat { background: rgba(148,163,184,0.1); color: var(--neutral); border: 1px solid rgba(148,163,184,0.3); }
+.pred-price { font-family: 'Cormorant Garamond', serif; font-size: 38px; font-weight: 500; line-height: 1; margin-bottom: 4px; letter-spacing: -0.02em; }
+.pred-change { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; }
+.pred-change.up { color: var(--bull); }
+.pred-change.down { color: var(--bear); }
+.pred-change.flat { color: var(--neutral); }
+.pred-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--border); font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+.pred-meta-item { color: var(--text-3); }
+.pred-meta-item span { color: var(--text-2); display: block; margin-top: 2px; }
+.pred-sjc { color: var(--gold); font-size: 13px; margin-top: 4px; font-family: 'Cormorant Garamond', serif; font-weight: 500; }
+
+/* CHART */
+.chart-card { background: var(--bg-1); border: 1px solid var(--border); border-radius: 4px; padding: 32px; }
+.chart-container { position: relative; height: 380px; }
+
+/* TWO COL */
+.two-col { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; }
+
+/* NEWS */
+.news-list { display: flex; flex-direction: column; gap: 1px; background: var(--border); border: 1px solid var(--border); }
+.news-item { background: var(--bg-1); padding: 18px 20px; display: flex; gap: 16px; align-items: flex-start; transition: background 0.2s; }
+.news-item:hover { background: var(--bg-2); }
+.news-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 6px; }
+.news-dot.bull { background: var(--bull); box-shadow: 0 0 8px rgba(74,222,128,0.5); }
+.news-dot.bear { background: var(--bear); box-shadow: 0 0 8px rgba(248,113,113,0.5); }
+.news-dot.neutral { background: var(--neutral); }
+.news-content { flex: 1; min-width: 0; }
+.news-signal { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.2em; padding: 2px 6px; border-radius: 2px; display: inline-block; margin-right: 8px; }
+.news-signal.bull { background: rgba(74,222,128,0.15); color: var(--bull); }
+.news-signal.bear { background: rgba(248,113,113,0.15); color: var(--bear); }
+.news-signal.neutral { background: rgba(148,163,184,0.15); color: var(--neutral); }
+.news-score { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); }
+.news-title { font-size: 14px; line-height: 1.4; margin-top: 6px; color: var(--text-1); font-weight: 400; }
+
+/* FEATURES */
+.features-card { background: var(--bg-1); border: 1px solid var(--border); border-radius: 4px; padding: 24px; }
+.feature-row { display: grid; grid-template-columns: 1fr auto 80px; gap: 16px; align-items: center; padding: 10px 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.feature-name { color: var(--text-2); }
+.feature-bar-bg { width: 200px; height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; }
+.feature-bar-fill { height: 100%; background: linear-gradient(90deg, var(--gold-deep), var(--gold-bright)); border-radius: 2px; }
+.feature-value { color: var(--gold); text-align: right; font-weight: 600; }
+
+/* DISCLAIMER */
+.disclaimer { background: var(--bg-1); border: 1px solid var(--border); border-radius: 4px; padding: 24px 28px; margin-top: 48px; font-size: 12px; line-height: 1.6; color: var(--text-2); }
+.disclaimer strong { color: var(--gold); display: block; margin-bottom: 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; }
+
+@media (max-width: 900px) {
+  .hero, .two-col { grid-template-columns: 1fr; }
+  .brand-title { font-size: 38px; }
+  .price-value { font-size: 56px; }
+  .container { padding: 24px 20px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header class="header">
+  <div class="brand">
+    <span class="brand-icon"><span class="brand-label">AURUM • AI FORECAST SYSTEM</span></span>
+    <h1 class="brand-title">Gold Predictor</h1>
+    <p class="brand-tagline">Multi-horizon ensemble · Sentiment-aware · Updated daily</p>
+  </div>
+  <div class="meta">
+    GENERATED <strong id="genTime">—</strong>
+    DATA THROUGH <strong id="dataDate">—</strong>
+    MODEL <strong>Ensemble v1.0</strong>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="price-card">
+    <div class="price-label">CURRENT GOLD PRICE — INTERNATIONAL</div>
+    <div class="price-main">
+      <span class="price-currency">$</span>
+      <span class="price-value" id="priceUSD">—</span>
+      <span class="price-unit">/oz</span>
+    </div>
+    <div class="price-secondary">
+      <div class="price-secondary-item">
+        <span class="price-secondary-label">SJC Vietnam</span>
+        <span class="price-secondary-value" id="priceSJC">— triệu/lượng</span>
+      </div>
+      <div class="price-secondary-item">
+        <span class="price-secondary-label">Articles analyzed</span>
+        <span class="price-secondary-value" id="newsCount">—</span>
+      </div>
+    </div>
+  </div>
+  <div class="sentiment-card">
+    <div class="sentiment-header">MARKET SENTIMENT — NEWS DRIVEN</div>
+    <div>
+      <div class="sentiment-label" id="sentLabel">—</div>
+      <div class="sentiment-score" id="sentScore">score: —</div>
+    </div>
+    <div class="sentiment-meter">
+      <div class="sentiment-bar">
+        <div class="sentiment-bar-zero"></div>
+        <div class="sentiment-bar-fill" id="sentBar"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-3); letter-spacing: 0.15em;">
+        <span>BEARISH −1.0</span><span>NEUTRAL 0</span><span>BULLISH +1.0</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-header">
+    <span class="section-num">01</span>
+    <h2 class="section-title">Forecast Horizons</h2>
+    <span class="section-desc">ML ensemble + sentiment-adjusted predictions</span>
+  </div>
+  <div id="predictions"></div>
+</section>
+
+<section class="section">
+  <div class="section-header">
+    <span class="section-num">02</span>
+    <h2 class="section-title">Price History · 12 Months</h2>
+    <span class="section-desc">Recent price movement</span>
+  </div>
+  <div class="chart-card"><div class="chart-container"><canvas id="priceChart"></canvas></div></div>
+</section>
+
+<section class="section">
+  <div class="two-col">
+    <div>
+      <div class="section-header">
+        <span class="section-num">03</span>
+        <h2 class="section-title">News Pulse</h2>
+      </div>
+      <div class="news-list" id="newsList"></div>
+    </div>
+    <div>
+      <div class="section-header">
+        <span class="section-num">04</span>
+        <h2 class="section-title">Top Drivers</h2>
+      </div>
+      <div class="features-card" id="featuresList"></div>
+    </div>
+  </div>
+</section>
+
+<div class="disclaimer">
+  <strong>DISCLAIMER · CẢNH BÁO RỦI RO</strong>
+  Đây là output từ model machine learning, KHÔNG phải lời khuyên đầu tư. Giá vàng phụ thuộc vào nhiều yếu tố không thể dự đoán hoàn hảo (chính sách Fed, địa chính trị, khủng hoảng bất ngờ). Direction accuracy ngắn hạn ~50% là bình thường — thị trường gần như random walk ở khung này. Predictions ngắn hạn (1-30 ngày) chỉ nên dùng tham khảo. Predictions dài hạn (180-365 ngày) có độ tin cậy cao hơn do bắt được xu hướng lớn. Luôn diversify và quản lý rủi ro.
+</div>
+
+</div>
+
+<script>
+const REPORT = {"generated_at": "2026-05-08T09:55:45.906764", "last_data_date": "2026-05-07", "current_price_usd_per_oz": 4719.3, "current_price_sjc_vnd": 171.21, "overall_sentiment": {"score": 0.348, "label": "BULLISH", "article_count": 7}, "predictions": {"short_1d": {"horizon_days": 1, "predicted_price_usd": 4741.09, "predicted_price_sjc_vnd": 172.0, "predicted_return_pct": 0.46, "direction": "\u0110I NGANG", "confidence": 0.238, "ml_return_pct": -0.41, "sentiment_adj_pct": 0.87, "direction_accuracy": 51.8, "mae": 0.0113}, "short_3d": {"horizon_days": 3, "predicted_price_usd": 4743.45, "predicted_price_sjc_vnd": 172.08, "predicted_return_pct": 0.51, "direction": "T\u0102NG", "confidence": 0.237, "ml_return_pct": -0.53, "sentiment_adj_pct": 1.044, "direction_accuracy": 52.3, "mae": 0.0194}, "short_7d": {"horizon_days": 7, "predicted_price_usd": 4783.31, "predicted_price_sjc_vnd": 173.53, "predicted_return_pct": 1.36, "direction": "T\u0102NG", "confidence": 0.303, "ml_return_pct": 0.14, "sentiment_adj_pct": 1.218, "direction_accuracy": 64.7, "mae": 0.0273}, "medium_30d": {"horizon_days": 30, "predicted_price_usd": 4805.67, "predicted_price_sjc_vnd": 174.34, "predicted_return_pct": 1.83, "direction": "T\u0102NG", "confidence": 0.28, "ml_return_pct": 0.44, "sentiment_adj_pct": 1.392, "direction_accuracy": 75.4, "mae": 0.0547}, "medium_60d": {"horizon_days": 60, "predicted_price_usd": 4629.04, "predicted_price_sjc_vnd": 167.93, "predicted_return_pct": -1.91, "direction": "GI\u1ea2M", "confidence": 0.147, "ml_return_pct": -2.96, "sentiment_adj_pct": 1.044, "direction_accuracy": 88.4, "mae": 0.0719}, "medium_90d": {"horizon_days": 90, "predicted_price_usd": 4704.09, "predicted_price_sjc_vnd": 170.66, "predicted_return_pct": -0.32, "direction": "\u0110I NGANG", "confidence": 0.0, "ml_return_pct": -1.19, "sentiment_adj_pct": 0.87, "direction_accuracy": 99.7, "mae": 0.0852}, "long_180d": {"horizon_days": 180, "predicted_price_usd": 4915.38, "predicted_price_sjc_vnd": 178.32, "predicted_return_pct": 4.15, "direction": "T\u0102NG", "confidence": 0.0, "ml_return_pct": 3.46, "sentiment_adj_pct": 0.696, "direction_accuracy": 100.0, "mae": 0.2127}, "long_365d": {"horizon_days": 365, "predicted_price_usd": 4600.56, "predicted_price_sjc_vnd": 166.9, "predicted_return_pct": -2.52, "direction": "GI\u1ea2M", "confidence": 0.0, "ml_return_pct": -3.04, "sentiment_adj_pct": 0.522, "direction_accuracy": 100.0, "mae": 0.3922}}, "news": [{"title": "Fed signals possible rate cuts in coming months as inflation cools", "sentiment": 0.149, "signal": "NEUTRAL", "date": "2026-05-07T09:55:45.751971"}, {"title": "Central banks continue record gold buying spree in 2026", "sentiment": 0.38, "signal": "BULLISH", "date": "2026-05-06T09:55:45.751971"}, {"title": "Middle East tensions escalate, oil and gold rally on safe haven demand", "sentiment": 0.834, "signal": "BULLISH", "date": "2026-05-05T09:55:45.751971"}, {"title": "Strong US jobs report sends dollar higher, gold dips", "sentiment": 0.0, "signal": "NEUTRAL", "date": "2026-05-04T09:55:45.751971"}, {"title": "Banking sector concerns resurface, investors flock to gold", "sentiment": 0.635, "signal": "BULLISH", "date": "2026-05-03T09:55:45.751971"}, {"title": "Bitcoin rally pulls some demand away from traditional gold", "sentiment": -0.197, "signal": "BEARISH", "date": "2026-05-02T09:55:45.751971"}, {"title": "CPI inflation comes in higher than expected, real yields decline", "sentiment": 0.635, "signal": "BULLISH", "date": "2026-05-01T09:55:45.751971"}], "top_features": [{"feature": "gold_silver_ratio", "importance": 0.0796}, {"feature": "ema_50", "importance": 0.0524}, {"feature": "ema_5", "importance": 0.0431}, {"feature": "sma_cross_50_200", "importance": 0.0427}, {"feature": "oil_close", "importance": 0.0425}, {"feature": "dxy_sma_50", "importance": 0.0374}, {"feature": "ema_100", "importance": 0.0303}, {"feature": "sma_100", "importance": 0.0286}, {"feature": "quarter", "importance": 0.0265}, {"feature": "month", "importance": 0.026}, {"feature": "bb_upper", "importance": 0.0251}, {"feature": "volatility_60d", "importance": 0.0241}, {"feature": "ema_200", "importance": 0.0225}, {"feature": "macd_signal", "importance": 0.0218}, {"feature": "silver_close", "importance": 0.0216}], "price_history": [{"date": "2025-05-08", "price": 3296.6}, {"date": "2025-05-09", "price": 3335.4}, {"date": "2025-05-12", "price": 3220.0}, {"date": "2025-05-13", "price": 3240.3}, {"date": "2025-05-14", "price": 3181.4}, {"date": "2025-05-15", "price": 3220.7}, {"date": "2025-05-16", "price": 3182.0}, {"date": "2025-05-19", "price": 3228.9}, {"date": "2025-05-20", "price": 3280.3}, {"date": "2025-05-21", "price": 3309.3}, {"date": "2025-05-22", "price": 3292.3}, {"date": "2025-05-23", "price": 3363.6}, {"date": "2025-05-27", "price": 3299.1}, {"date": "2025-05-28", "price": 3293.6}, {"date": "2025-05-29", "price": 3317.1}, {"date": "2025-05-30", "price": 3288.9}, {"date": "2025-06-02", "price": 3370.6}, {"date": "2025-06-03", "price": 3350.2}, {"date": "2025-06-04", "price": 3373.5}, {"date": "2025-06-05", "price": 3350.7}, {"date": "2025-06-06", "price": 3322.7}, {"date": "2025-06-09", "price": 3332.1}, {"date": "2025-06-10", "price": 3320.9}, {"date": "2025-06-11", "price": 3321.3}, {"date": "2025-06-12", "price": 3380.9}, {"date": "2025-06-13", "price": 3431.2}, {"date": "2025-06-16", "price": 3396.4}, {"date": "2025-06-17", "price": 3386.6}, {"date": "2025-06-18", "price": 3389.8}, {"date": "2025-06-20", "price": 3368.1}, {"date": "2025-06-23", "price": 3377.7}, {"date": "2025-06-24", "price": 3317.4}, {"date": "2025-06-25", "price": 3327.1}, {"date": "2025-06-26", "price": 3333.5}, {"date": "2025-06-27", "price": 3273.7}, {"date": "2025-06-30", "price": 3294.4}, {"date": "2025-07-01", "price": 3336.7}, {"date": "2025-07-02", "price": 3348.0}, {"date": "2025-07-03", "price": 3331.6}, {"date": "2025-07-04", "price": 3332.5}, {"date": "2025-07-07", "price": 3332.2}, {"date": "2025-07-08", "price": 3307.0}, {"date": "2025-07-09", "price": 3311.6}, {"date": "2025-07-10", "price": 3317.4}, {"date": "2025-07-11", "price": 3356.0}, {"date": "2025-07-14", "price": 3351.5}, {"date": "2025-07-15", "price": 3329.8}, {"date": "2025-07-16", "price": 3352.5}, {"date": "2025-07-17", "price": 3340.1}, {"date": "2025-07-18", "price": 3353.0}, {"date": "2025-07-21", "price": 3401.9}, {"date": "2025-07-22", "price": 3439.2}, {"date": "2025-07-23", "price": 3394.1}, {"date": "2025-07-24", "price": 3371.0}, {"date": "2025-07-25", "price": 3334.0}, {"date": "2025-07-28", "price": 3309.1}, {"date": "2025-07-29", "price": 3323.4}, {"date": "2025-07-30", "price": 3295.8}, {"date": "2025-07-31", "price": 3293.2}, {"date": "2025-08-01", "price": 3347.7}, {"date": "2025-08-04", "price": 3374.4}, {"date": "2025-08-05", "price": 3381.9}, {"date": "2025-08-06", "price": 3380.0}, {"date": "2025-08-07", "price": 3400.3}, {"date": "2025-08-08", "price": 3439.1}, {"date": "2025-08-11", "price": 3353.1}, {"date": "2025-08-12", "price": 3348.9}, {"date": "2025-08-13", "price": 3358.7}, {"date": "2025-08-14", "price": 3335.2}, {"date": "2025-08-15", "price": 3336.0}, {"date": "2025-08-18", "price": 3331.7}, {"date": "2025-08-19", "price": 3313.4}, {"date": "2025-08-20", "price": 3343.4}, {"date": "2025-08-21", "price": 3336.9}, {"date": "2025-08-22", "price": 3374.4}, {"date": "2025-08-25", "price": 3373.8}, {"date": "2025-08-26", "price": 3388.6}, {"date": "2025-08-27", "price": 3404.6}, {"date": "2025-08-28", "price": 3431.8}, {"date": "2025-08-29", "price": 3473.7}, {"date": "2025-09-02", "price": 3549.4}, {"date": "2025-09-03", "price": 3593.2}, {"date": "2025-09-04", "price": 3565.8}, {"date": "2025-09-05", "price": 3613.2}, {"date": "2025-09-08", "price": 3638.1}, {"date": "2025-09-09", "price": 3643.3}, {"date": "2025-09-10", "price": 3643.6}, {"date": "2025-09-11", "price": 3636.9}, {"date": "2025-09-12", "price": 3649.4}, {"date": "2025-09-15", "price": 3682.2}, {"date": "2025-09-16", "price": 3688.9}, {"date": "2025-09-17", "price": 3681.8}, {"date": "2025-09-18", "price": 3643.7}, {"date": "2025-09-19", "price": 3671.5}, {"date": "2025-09-22", "price": 3740.7}, {"date": "2025-09-23", "price": 3780.6}, {"date": "2025-09-24", "price": 3732.1}, {"date": "2025-09-25", "price": 3736.9}, {"date": "2025-09-26", "price": 3775.3}, {"date": "2025-09-29", "price": 3820.9}, {"date": "2025-09-30", "price": 3840.8}, {"date": "2025-10-01", "price": 3867.5}, {"date": "2025-10-02", "price": 3839.7}, {"date": "2025-10-03", "price": 3880.8}, {"date": "2025-10-06", "price": 3948.5}, {"date": "2025-10-07", "price": 3976.6}, {"date": "2025-10-08", "price": 4043.3}, {"date": "2025-10-09", "price": 3946.3}, {"date": "2025-10-10", "price": 3975.9}, {"date": "2025-10-13", "price": 4108.6}, {"date": "2025-10-14", "price": 4138.7}, {"date": "2025-10-15", "price": 4176.9}, {"date": "2025-10-16", "price": 4280.2}, {"date": "2025-10-17", "price": 4189.9}, {"date": "2025-10-20", "price": 4336.4}, {"date": "2025-10-21", "price": 4087.7}, {"date": "2025-10-22", "price": 4044.4}, {"date": "2025-10-23", "price": 4125.5}, {"date": "2025-10-24", "price": 4118.4}, {"date": "2025-10-27", "price": 4001.9}, {"date": "2025-10-28", "price": 3966.2}, {"date": "2025-10-29", "price": 3983.7}, {"date": "2025-10-30", "price": 4001.3}, {"date": "2025-10-31", "price": 3982.2}, {"date": "2025-11-03", "price": 4000.3}, {"date": "2025-11-04", "price": 3947.7}, {"date": "2025-11-05", "price": 3980.3}, {"date": "2025-11-06", "price": 3979.9}, {"date": "2025-11-07", "price": 3999.4}, {"date": "2025-11-10", "price": 4111.8}, {"date": "2025-11-11", "price": 4106.8}, {"date": "2025-11-12", "price": 4204.4}, {"date": "2025-11-13", "price": 4186.9}, {"date": "2025-11-14", "price": 4087.6}, {"date": "2025-11-17", "price": 4068.3}, {"date": "2025-11-18", "price": 4061.3}, {"date": "2025-11-19", "price": 4077.7}, {"date": "2025-11-20", "price": 4056.5}, {"date": "2025-11-21", "price": 4076.7}, {"date": "2025-11-24", "price": 4091.9}, {"date": "2025-11-25", "price": 4139.2}, {"date": "2025-11-26", "price": 4165.2}, {"date": "2025-11-28", "price": 4218.3}, {"date": "2025-12-01", "price": 4239.3}, {"date": "2025-12-02", "price": 4186.6}, {"date": "2025-12-03", "price": 4199.3}, {"date": "2025-12-04", "price": 4211.8}, {"date": "2025-12-05", "price": 4212.9}, {"date": "2025-12-08", "price": 4187.2}, {"date": "2025-12-09", "price": 4206.7}, {"date": "2025-12-10", "price": 4196.4}, {"date": "2025-12-11", "price": 4285.5}, {"date": "2025-12-12", "price": 4300.1}, {"date": "2025-12-15", "price": 4306.7}, {"date": "2025-12-16", "price": 4304.5}, {"date": "2025-12-17", "price": 4347.5}, {"date": "2025-12-18", "price": 4339.5}, {"date": "2025-12-19", "price": 4361.4}, {"date": "2025-12-22", "price": 4444.6}, {"date": "2025-12-23", "price": 4482.8}, {"date": "2025-12-24", "price": 4480.6}, {"date": "2025-12-26", "price": 4529.1}, {"date": "2025-12-29", "price": 4325.1}, {"date": "2025-12-30", "price": 4370.1}, {"date": "2025-12-31", "price": 4325.6}, {"date": "2026-01-02", "price": 4314.4}, {"date": "2026-01-05", "price": 4436.9}, {"date": "2026-01-06", "price": 4482.2}, {"date": "2026-01-07", "price": 4449.3}, {"date": "2026-01-08", "price": 4449.7}, {"date": "2026-01-09", "price": 4490.3}, {"date": "2026-01-12", "price": 4604.3}, {"date": "2026-01-13", "price": 4589.2}, {"date": "2026-01-14", "price": 4626.3}, {"date": "2026-01-15", "price": 4616.3}, {"date": "2026-01-16", "price": 4588.4}, {"date": "2026-01-20", "price": 4759.6}, {"date": "2026-01-21", "price": 4831.8}, {"date": "2026-01-22", "price": 4908.8}, {"date": "2026-01-23", "price": 4976.2}, {"date": "2026-01-26", "price": 5079.7}, {"date": "2026-01-27", "price": 5079.9}, {"date": "2026-01-28", "price": 5301.6}, {"date": "2026-01-29", "price": 5318.4}, {"date": "2026-01-30", "price": 4713.9}, {"date": "2026-02-02", "price": 4622.5}, {"date": "2026-02-03", "price": 4903.7}, {"date": "2026-02-04", "price": 4920.4}, {"date": "2026-02-05", "price": 4861.4}, {"date": "2026-02-06", "price": 4951.2}, {"date": "2026-02-09", "price": 5050.9}, {"date": "2026-02-10", "price": 5003.8}, {"date": "2026-02-11", "price": 5071.6}, {"date": "2026-02-12", "price": 4923.7}, {"date": "2026-02-13", "price": 5022.0}, {"date": "2026-02-17", "price": 4882.9}, {"date": "2026-02-18", "price": 4986.5}, {"date": "2026-02-19", "price": 4975.9}, {"date": "2026-02-20", "price": 5059.3}, {"date": "2026-02-23", "price": 5204.7}, {"date": "2026-02-24", "price": 5155.8}, {"date": "2026-02-25", "price": 5206.4}, {"date": "2026-02-26", "price": 5176.5}, {"date": "2026-02-27", "price": 5230.5}, {"date": "2026-03-02", "price": 5294.4}, {"date": "2026-03-03", "price": 5107.4}, {"date": "2026-03-04", "price": 5120.2}, {"date": "2026-03-05", "price": 5065.3}, {"date": "2026-03-06", "price": 5146.1}, {"date": "2026-03-09", "price": 5091.5}, {"date": "2026-03-10", "price": 5229.7}, {"date": "2026-03-11", "price": 5167.4}, {"date": "2026-03-12", "price": 5115.8}, {"date": "2026-03-13", "price": 5052.5}, {"date": "2026-03-16", "price": 4994.0}, {"date": "2026-03-17", "price": 5001.0}, {"date": "2026-03-18", "price": 4889.9}, {"date": "2026-03-19", "price": 4600.7}, {"date": "2026-03-20", "price": 4570.4}, {"date": "2026-03-23", "price": 4404.1}, {"date": "2026-03-24", "price": 4399.3}, {"date": "2026-03-25", "price": 4549.8}, {"date": "2026-03-26", "price": 4375.5}, {"date": "2026-03-27", "price": 4492.0}, {"date": "2026-03-30", "price": 4526.0}, {"date": "2026-03-31", "price": 4647.6}, {"date": "2026-04-01", "price": 4783.2}, {"date": "2026-04-02", "price": 4651.5}, {"date": "2026-04-06", "price": 4656.8}, {"date": "2026-04-07", "price": 4657.1}, {"date": "2026-04-08", "price": 4749.5}, {"date": "2026-04-09", "price": 4792.2}, {"date": "2026-04-10", "price": 4761.9}, {"date": "2026-04-13", "price": 4742.4}, {"date": "2026-04-14", "price": 4825.0}, {"date": "2026-04-15", "price": 4800.0}, {"date": "2026-04-16", "price": 4785.4}, {"date": "2026-04-17", "price": 4857.6}, {"date": "2026-04-20", "price": 4806.6}, {"date": "2026-04-21", "price": 4698.4}, {"date": "2026-04-22", "price": 4732.5}, {"date": "2026-04-23", "price": 4705.1}, {"date": "2026-04-24", "price": 4722.3}, {"date": "2026-04-27", "price": 4675.4}, {"date": "2026-04-28", "price": 4591.5}, {"date": "2026-04-29", "price": 4545.2}, {"date": "2026-04-30", "price": 4614.7}, {"date": "2026-05-01", "price": 4629.9}, {"date": "2026-05-04", "price": 4519.5}, {"date": "2026-05-05", "price": 4555.8}, {"date": "2026-05-06", "price": 4681.9}, {"date": "2026-05-07", "price": 4719.3}], "model_metrics": {"short_1d": {"mae": 0.0113, "r2": -0.0403, "direction_accuracy": 0.5176}, "short_3d": {"mae": 0.0194, "r2": -0.0474, "direction_accuracy": 0.5226}, "short_7d": {"mae": 0.0273, "r2": -0.0316, "direction_accuracy": 0.6474}, "medium_30d": {"mae": 0.0547, "r2": -0.1282, "direction_accuracy": 0.7538}, "medium_60d": {"mae": 0.0719, "r2": -0.334, "direction_accuracy": 0.8843}, "medium_90d": {"mae": 0.0852, "r2": -0.7758, "direction_accuracy": 0.9974}, "long_180d": {"mae": 0.2127, "r2": -4.2681, "direction_accuracy": 1.0}, "long_365d": {"mae": 0.3922, "r2": -6.0427, "direction_accuracy": 1.0}}};
+
+function $(id) { return document.getElementById(id); }
+function fmt(n, d=2) { return n==null||isNaN(n) ? '—' : Number(n).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+
+// Header meta
+$('genTime').textContent = REPORT.generated_at.slice(0,16).replace('T', ' ');
+$('dataDate').textContent = REPORT.last_data_date;
+
+// Price
+$('priceUSD').textContent = fmt(REPORT.current_price_usd_per_oz, 2);
+$('priceSJC').textContent = fmt(REPORT.current_price_sjc_vnd, 2) + ' triệu/lượng';
+$('newsCount').textContent = REPORT.overall_sentiment.article_count;
+
+// Sentiment
+const sent = REPORT.overall_sentiment;
+const sentEl = $('sentLabel');
+sentEl.textContent = sent.label;
+sentEl.className = 'sentiment-label ' + sent.label.toLowerCase();
+$('sentScore').textContent = `score: ${sent.score >= 0 ? '+' : ''}${sent.score.toFixed(3)} · n=${sent.article_count} articles`;
+
+const sentBar = $('sentBar');
+const pct = Math.abs(sent.score) * 50;
+if (sent.score >= 0) {
+  sentBar.style.left = '50%';
+  sentBar.style.width = pct + '%';
+  sentBar.style.background = 'linear-gradient(90deg, var(--neutral), var(--bull))';
+} else {
+  sentBar.style.left = (50 - pct) + '%';
+  sentBar.style.width = pct + '%';
+  sentBar.style.background = 'linear-gradient(90deg, var(--bear), var(--neutral))';
+}
+sentBar.style.height = '6px';
+
+// Predictions
+const HORIZON_GROUPS = {
+  'NGẮN HẠN · SHORT TERM': ['short_1d', 'short_3d', 'short_7d'],
+  'TRUNG HẠN · MEDIUM TERM': ['medium_30d', 'medium_60d', 'medium_90d'],
+  'DÀI HẠN · LONG TERM': ['long_180d', 'long_365d'],
+};
+const HORIZON_LABEL = {
+  short_1d: '1 NGÀY', short_3d: '3 NGÀY', short_7d: '7 NGÀY',
+  medium_30d: '30 NGÀY', medium_60d: '60 NGÀY', medium_90d: '90 NGÀY',
+  long_180d: '6 THÁNG', long_365d: '12 THÁNG',
+};
+
+const predEl = $('predictions');
+for (const [groupName, horizons] of Object.entries(HORIZON_GROUPS)) {
+  const group = document.createElement('div');
+  group.className = 'horizon-group';
+  group.innerHTML = `<div class="horizon-group-label">${groupName}</div><div class="predictions-row" id="row-${groupName}"></div>`;
+  predEl.appendChild(group);
+  
+  const row = group.querySelector('.predictions-row');
+  horizons.forEach(h => {
+    const p = REPORT.predictions[h];
+    if (!p) return;
+    const dir = p.direction === 'TĂNG' ? 'up' : (p.direction === 'GIẢM' ? 'down' : 'flat');
+    const arrow = dir === 'up' ? '▲' : (dir === 'down' ? '▼' : '◆');
+    const card = document.createElement('div');
+    card.className = `pred-card ${dir}`;
+    card.innerHTML = `
+      <div class="pred-horizon">
+        <span class="pred-horizon-name">${HORIZON_LABEL[h]}</span>
+        <span class="pred-direction ${dir}">${arrow} ${p.direction}</span>
+      </div>
+      <div class="pred-price">$${fmt(p.predicted_price_usd, 2)}</div>
+      <div class="pred-change ${dir}">${p.predicted_return_pct >= 0 ? '+' : ''}${p.predicted_return_pct.toFixed(2)}%</div>
+      <div class="pred-sjc">SJC ≈ ${fmt(p.predicted_price_sjc_vnd, 2)} triệu/lượng</div>
+      <div class="pred-meta">
+        <div class="pred-meta-item">CONFIDENCE<span>${(p.confidence*100).toFixed(0)}%</span></div>
+        <div class="pred-meta-item">DIR ACC<span>${p.direction_accuracy.toFixed(1)}%</span></div>
+        <div class="pred-meta-item">ML ONLY<span>${p.ml_return_pct >= 0 ? '+' : ''}${p.ml_return_pct.toFixed(2)}%</span></div>
+        <div class="pred-meta-item">SENT ADJ<span>${p.sentiment_adj_pct >= 0 ? '+' : ''}${p.sentiment_adj_pct.toFixed(2)}%</span></div>
+      </div>
+    `;
+    row.appendChild(card);
+  });
+}
+
+// Price Chart
+const ctx = document.getElementById('priceChart').getContext('2d');
+const grad = ctx.createLinearGradient(0, 0, 0, 380);
+grad.addColorStop(0, 'rgba(212,175,55,0.4)');
+grad.addColorStop(1, 'rgba(212,175,55,0)');
+
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: REPORT.price_history.map(d => d.date),
+    datasets: [{
+      label: 'Gold Price (USD/oz)',
+      data: REPORT.price_history.map(d => d.price),
+      borderColor: '#d4af37',
+      backgroundColor: grad,
+      borderWidth: 2,
+      fill: true,
+      tension: 0.3,
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHoverBackgroundColor: '#f4cf6c',
+      pointHoverBorderColor: '#fff',
+      pointHoverBorderWidth: 2,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { intersect: false, mode: 'index' },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(20,17,15,0.95)',
+        titleColor: '#d4af37', bodyColor: '#f5f1ea',
+        borderColor: 'rgba(212,175,55,0.3)', borderWidth: 1,
+        padding: 12, displayColors: false,
+        titleFont: { family: 'JetBrains Mono', size: 11 },
+        bodyFont: { family: 'JetBrains Mono', size: 13 },
+        callbacks: { label: ctx => `$${ctx.parsed.y.toFixed(2)}/oz` }
+      }
+    },
+    scales: {
+      x: { grid: {color: 'rgba(212,175,55,0.05)'}, ticks: {color: '#6b6358', font: {family:'JetBrains Mono',size:10}, maxTicksLimit: 12} },
+      y: { grid: {color: 'rgba(212,175,55,0.05)'}, ticks: {color: '#6b6358', font: {family:'JetBrains Mono',size:10}, callback: v => '$'+v} }
+    }
+  }
+});
+
+// News list
+const newsEl = $('newsList');
+REPORT.news.forEach(n => {
+  const sig = n.signal.toLowerCase();
+  const item = document.createElement('div');
+  item.className = 'news-item';
+  item.innerHTML = `
+    <div class="news-dot ${sig}"></div>
+    <div class="news-content">
+      <span class="news-signal ${sig}">${n.signal}</span>
+      <span class="news-score">score: ${n.sentiment >= 0 ? '+' : ''}${n.sentiment.toFixed(2)}</span>
+      <div class="news-title">${n.title}</div>
+    </div>
+  `;
+  newsEl.appendChild(item);
+});
+
+// Features
+const featEl = $('featuresList');
+const maxImp = Math.max(...REPORT.top_features.map(f => f.importance));
+REPORT.top_features.slice(0, 12).forEach(f => {
+  const pct = (f.importance / maxImp * 100).toFixed(0);
+  const row = document.createElement('div');
+  row.className = 'feature-row';
+  row.innerHTML = `
+    <span class="feature-name">${f.feature}</span>
+    <div class="feature-bar-bg"><div class="feature-bar-fill" style="width:${pct}%"></div></div>
+    <span class="feature-value">${f.importance.toFixed(4)}</span>
+  `;
+  featEl.appendChild(row);
+});
+</script>
+</body>
+</html>
